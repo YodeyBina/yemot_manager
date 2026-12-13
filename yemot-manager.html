@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מנהל ימות המשיח</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1d2330;--mut:#6b7385;--bd:#dde1e8;--ac:#2563eb;--ac2:#1d4ed8;--err:#c62828;--ok:#2e7d32;--hl:#eef3ff}
+@media(prefers-color-scheme:dark){:root{--bg:#14171d;--card:#1d222b;--tx:#e8ebf0;--mut:#99a1b3;--bd:#2f3644;--ac:#5b8def;--ac2:#7aa2f7;--err:#ef6b6b;--ok:#5fbf6a;--hl:#222c42}}
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,Arial,sans-serif;background:var(--bg);color:var(--tx)}
+header{display:flex;gap:8px;align-items:center;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--bd);flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header h1{font-size:17px;margin:0 0 0 12px}nav{display:flex;gap:4px;flex:1;flex-wrap:wrap}
+button,.btn{font:inherit;padding:6px 12px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:6px;cursor:pointer}
+button:hover{background:var(--hl)}button.p{background:var(--ac);border-color:var(--ac);color:#fff}button.p:hover{background:var(--ac2)}
+button.on{background:var(--hl);border-color:var(--ac);color:var(--ac)}button.d{color:var(--err)}
+input,textarea,select{font:inherit;padding:7px 9px;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:var(--tx);width:100%}
+textarea{font-family:ui-monospace,Consolas,monospace;direction:ltr;text-align:left;min-height:260px}
+main{max-width:1000px;margin:16px auto;padding:0 12px}.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px;margin-bottom:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.row>*{flex:0 0 auto}.row>input{flex:1 1 200px}
+label{display:block;margin:10px 0 4px;color:var(--mut);font-size:13px}.mut{color:var(--mut)}
+table{width:100%;border-collapse:collapse}td,th{padding:7px 8px;border-bottom:1px solid var(--bd);text-align:right}tr.it:hover{background:var(--hl)}
+.crumbs a{color:var(--ac);cursor:pointer;margin:0 2px}.ltr{direction:ltr;unicode-bidi:plaintext}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 18px;border-radius:8px;display:none;z-index:20;max-width:90%}
+#toast.err{background:var(--err);color:#fff}dialog{border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);width:min(720px,94vw)}
+dialog::backdrop{background:#0006}.kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px}.kv b{color:var(--mut);font-weight:400}
+.hide{display:none!important}.drop{outline:2px dashed var(--ac);outline-offset:-6px}
+</style>
+</head>
+<body>
+<div id="toast"></div>
+
+<div id="loginView"><main style="max-width:460px;margin-top:8vh"><div class="card">
+<h2 style="margin-top:0">מנהל ימות המשיח</h2>
+<p class="mut">עובד ישירות מהדפדפן מול ה-API של ימות. הפרטים נשמרים רק בדפדפן שלך.</p>
+<div class="row"><button id="mTok" class="on">מפתח API</button><button id="mPw">שם משתמש וסיסמה</button></div>
+<div id="fTok"><label>מפתח API (או טוקן)</label><input id="token" class="ltr" type="password" autocomplete="off"></div>
+<div id="fPw" class="hide"><label>מספר מערכת</label><input id="user" class="ltr"><label>סיסמת ניהול</label><input id="pass" class="ltr" type="password"></div>
+<label><input type="checkbox" id="remember" style="width:auto"> זכור אותי בדפדפן הזה</label>
+<div class="row"><button class="p" id="loginBtn">התחבר</button></div>
+<details><summary class="mut">הגדרות מתקדמות</summary><label>כתובת API</label>
+<input id="base" class="ltr" value="https://www.call2all.co.il/ym/api/"></details>
+</div></main></div>
+
+<div id="appView" class="hide">
+<header><h1>📞 מנהל ימות</h1>
+<nav><button data-t="dash" class="on">לוח בקרה</button><button data-t="files">סייר שלוחות</button><button data-t="sms">SMS</button><button data-t="calls">שיחות חיות</button><button data-t="camp">קמפיינים</button><button data-t="tools">כלים</button><button data-t="ai">✨ AI</button><button data-t="tts">אולפן קול</button></nav>
+<span class="mut" id="who"></span><button id="hbtn">🕘 יומן</button><button id="logout">התנתק</button></header>
+<main>
+<section id="t-dash"></section>
+<section id="t-files" class="hide"></section>
+<section id="t-sms" class="hide"></section>
+<section id="t-calls" class="hide"></section><section id="t-camp" class="hide"></section><section id="t-tools" class="hide"></section><section id="t-ai" class="hide"></section><section id="t-tts" class="hide"></section>
+</main></div>
+
+<dialog id="dlg"><div id="dlgBody"></div></dialog>
+
+<script>
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const S={base:'',token:'',path:'',data:null};
+function toast(m,err){const t=$('#toast');t.textContent=m;t.className=err?'err':'';t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',err?6000:2800)}
+
+/* ---------- API ---------- */
+const norm=p=>(p||'').trim().replace(/^\/+|\/+$/g,'');
+const ivr=p=>'ivr2:'+norm(p), dirp=p=>'/'+norm(p);
+const parent=p=>{p=norm(p);return p.includes('/')?p.slice(0,p.lastIndexOf('/')):''};
+const join=(a,b)=>norm(a)?norm(a)+'/'+b:b;
+function authMsg(m){m=String(m||'');
+  if(/MFA_REQUIRED/.test(m))return'הסשן דורש אימות דו-שלבי. מומלץ להתחבר עם מפתח API קבוע (חומת האש באתר הניהול).';
+  if(/(username|password|login|token|auth)/i.test(m)&&/(wrong|invalid|incorrect|bad|not|fail|שגוי)/i.test(m))return'פרטי ההתחברות שגויים ('+m+')';return''}
+function check(d,cmd){
+  if(!d||typeof d!=='object')return d;
+  const st=String(d.responseStatus||'').toUpperCase(),msg=d.message||d.exceptionMessage||'';
+  if(st==='FORBIDDEN'||(st==='ERROR'&&msg==='MFA_REQUIRED'))throw new Error(authMsg(msg)||msg||'הפעולה נאסרה על ידי השרת');
+  if(st==='ERROR'||st==='EXCEPTION')throw new Error(authMsg(msg)||msg||('שגיאה בפקודה '+cmd));
+  return d}
+async function api(cmd,params={},{post=false,auth=true}={}){
+  const p=new URLSearchParams();for(const[k,v]of Object.entries(params))if(v!=null)p.append(k,v);
+  if(auth)p.append('token',S.token);
+  let r;try{r=post?await fetch(S.base+cmd,{method:'POST',body:p}):await fetch(S.base+cmd+'?'+p)}
+  catch(e){throw new Error('שגיאת תקשורת מול ימות (ייתכן חסימת CORS או חוסר אינטרנט): '+e.message)}
+  let d;try{d=await r.json()}catch{throw new Error('תשובה לא תקינה מהשרת (HTTP '+r.status+')')}
+  return check(d,cmd)}
+let fileAction=async(action,what,target)=>{
+  const p={action};(Array.isArray(what)?what:[what]).forEach((w,i)=>p[Array.isArray(what)?'what'+i:'what']=ivr(w));
+  if(target!=null)p.target=ivr(target);
+  const d=await api('FileAction',p,{post:true});
+  const bad=(d.reports||[]).filter(r=>r.success===false);
+  if(bad.length)throw new Error('הפעולה נכשלה עבור: '+bad.map(r=>r.what||r.path||'').join(', '));return d};
+async function upload(dir,file,onp){
+  const buf=file.size,LIM=40<<20,CH=20<<20,id=crypto.randomUUID(),dest=ivr(join(dir,file.name));
+  const common={token:S.token,path:dest,qquuid:id,qqfilename:file.name,qqtotalfilesize:String(buf)};if(/\.(wav|mp3|m4a|ogg)$/i.test(file.name))common.convertAudio='1';
+  const parts=buf<=LIM?[[0,0,file]]:Array.from({length:Math.ceil(buf/CH)},(_,i)=>[i,i*CH,file.slice(i*CH,(i+1)*CH)]);
+  for(const[i,off,blob]of parts){
+    const f=new FormData();Object.entries(common).forEach(([k,v])=>f.append(k,v));
+    f.append('qqpartindex',i);f.append('qqpartbyteoffset',off);f.append('qqchunksize',blob.size);f.append('qqtotalparts',parts.length);f.append('uploader','yemot-manager');
+    f.append('qqfile',blob,file.name);
+    const r=await fetch(S.base+'UploadFile',{method:'POST',body:f});let d={};try{d=await r.json()}catch{if(!r.ok)throw new Error('שגיאה בהעלאה (HTTP '+r.status+')')}
+    check(d,'UploadFile');onp&&onp(Math.min(off+blob.size,buf),buf)}
+  if(parts.length>1){const f=new URLSearchParams({...common,qqtotalparts:parts.length});
+    check(await(await fetch(S.base+'UploadFile?done',{method:'POST',body:f})).json(),'UploadFile')}}
+const fileUrl=p=>S.base+'DownloadFile?'+new URLSearchParams({token:S.token,path:ivr(p)});
+const isAudio=n=>/\.(wav|mp3|ogg|m4a|gsm|ulaw|alaw|flac)$/i.test(n), isText=n=>/\.(ini|txt|tts|csv|json|html|xml|log|ymgr)$/i.test(n)||!/\./.test(n);
+
+/* ---------- login ---------- */
+let mode='tok';
+const setMode=m=>{mode=m;$('#fTok').classList.toggle('hide',m!=='tok');$('#fPw').classList.toggle('hide',m!=='pw');$('#mTok').classList.toggle('on',m==='tok');$('#mPw').classList.toggle('on',m==='pw')};
+$('#mTok').onclick=()=>setMode('tok');$('#mPw').onclick=()=>setMode('pw');
+async function doLogin(){
+  S.base=$('#base').value.trim();if(!S.base.endsWith('/'))S.base+='/';
+  try{
+    if(mode==='pw'){const d=await api('Login',{username:$('#user').value.trim(),password:$('#pass').value},{auth:false});
+      if(!d.token)throw new Error('ההתחברות נכשלה');S.token=d.token}
+    else S.token=$('#token').value.trim();
+    if(!S.token)throw new Error('נא להזין פרטים');
+    const c=await api('GetCustomerData');S.customer=c;
+    if($('#remember').checked)localStorage.setItem('ym',JSON.stringify({base:S.base,token:S.token}));
+    enter()}catch(e){toast(e.message,1)}}
+$('#loginBtn').onclick=doLogin;
+function enter(){$('#loginView').classList.add('hide');$('#appView').classList.remove('hide');$('#who').textContent=S.customer?.name||S.customer?.username||'';show('dash')}
+$('#logout').onclick=()=>{localStorage.removeItem('ym');location.reload()};
+(()=>{try{const s=JSON.parse(localStorage.getItem('ym')||'null');if(s){S.base=s.base;S.token=s.token;
+  api('GetCustomerData').then(c=>{S.customer=c;enter()}).catch(()=>localStorage.removeItem('ym'))}}catch{}})();
+
+/* ---------- tabs ---------- */
+const views={dash:renderDash,files:()=>load(S.path),sms:renderSms,calls:renderCalls,camp:()=>renderCamp(),tools:()=>renderTools(),ai:()=>renderAi(),tts:()=>renderTts()};
+function show(t){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  document.querySelectorAll('main>section').forEach(s=>s.classList.toggle('hide',s.id!=='t-'+t));views[t]()}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.t));
+const run=async(fn)=>{try{return await fn()}catch(e){toast(e.message,1)}};
+function dlg(html){$('#dlgBody').innerHTML=html;$('#dlg').showModal()}const closeDlg=()=>$('#dlg').close();
+
+/* ---------- dashboard ---------- */
+async function renderDash(){const el=$('#t-dash');el.innerHTML='<div class="card">טוען…</div>';
+  await run(async()=>{const[c,t]=await Promise.all([api('GetCustomerData'),api('GetTransactions',{limit:15}).catch(()=>({}))]);
+    const rows=Object.entries(c).filter(([k,v])=>!['responseStatus','token'].includes(k)&&(v==null||typeof v!=='object'));
+    const tr=t.transactions||t.data||[];
+    el.innerHTML=`<div class="card"><h3 style="margin-top:0">פרטי חשבון</h3><div class="kv">${rows.map(([k,v])=>`<b>${esc(k)}</b><span class="ltr">${esc(v)}</span>`).join('')}</div></div>
+    ${tr.length?`<div class="card"><h3 style="margin-top:0">תנועות אחרונות</h3><table>${tr.map(x=>`<tr><td class="ltr">${esc(x.date||x.time||'')}</td><td>${esc(x.description||x.type||'')}</td><td class="ltr">${esc(x.amount??'')}</td></tr>`).join('')}</table></div>`:''}`})}
+
+/* ---------- file explorer ---------- */
+async function load(path){path=norm(path);const el=$('#t-files');
+  await run(async()=>{const r=await api('GetIVR2Dir',{path:dirp(path)});S.path=path;S.data=r;draw(r)})}
+function crumbs(){const parts=S.path?S.path.split('/'):[];let acc='';
+  return '<a data-go="">ראשי</a>'+parts.map(p=>{acc=join(acc,p);return ` / <a data-go="${esc(acc)}">${esc(p)}</a>`}).join('')}
+function draw(r){const el=$('#t-files');
+  const dirs=r.dirs||[],files=[...(r.files||[]),...(r.ini||[]),...(r.messages||[]),...(r.html||[])];
+  const ext=r.extIni||{};
+  el.innerHTML=`<div class="card"><div class="crumbs">${crumbs()}</div>
+  <div class="row"><button id="up" ${S.path?'':'disabled'}>↑ למעלה</button><button id="ref">⟳ רענן</button><button id="nf">+ שלוחה חדשה</button>
+  <label class="btn" style="margin:0">⬆ העלאה<input type="file" id="upf" multiple hidden></label><button id="eini">⚙ ext.ini</button>
+  ${ext.type?`<span class="mut">סוג: ${esc(ext.type)}${ext.title?' · '+esc(ext.title):''}</span>`:''}</div>
+  <div id="prog" class="mut"></div>
+  <table><tr><th>שם</th><th>סוג</th><th>גודל</th><th>פעולות</th></tr>
+  ${dirs.map(d=>`<tr class="it"><td><a style="cursor:pointer;color:var(--ac)" data-go="${esc(join(S.path,d.name))}">${d.isExtension?'📞':'📁'} ${esc(d.name)}</a> <span class="mut">${esc(d.extTitle||'')}</span></td><td>${esc(d.extType||'שלוחה')}</td><td></td>
+   <td>${acts(d.name,1)}</td></tr>`).join('')}
+  ${files.map(f=>`<tr class="it"><td class="ltr">${isAudio(f.name)?'🔊':'📄'} ${esc(f.name)}${f.exists===false?' <span class="mut">(ברירת מחדל)</span>':''}</td><td>${esc(f.fileType||'')}</td><td class="ltr">${f.size!=null?(+f.size>1024?Math.round(f.size/1024)+'KB':f.size+'B'):''}${f.durationStr?' · '+esc(f.durationStr):''}</td>
+   <td>${f.exists===false?'':acts(f.name,0)}</td></tr>`).join('')}
+  </table>${dirs.length+files.length?'':'<p class="mut">התיקייה ריקה</p>'}</div>`;
+  el.querySelectorAll('[data-go]').forEach(a=>a.onclick=()=>load(a.dataset.go));
+  $('#up').onclick=()=>load(parent(S.path));$('#ref').onclick=()=>load(S.path);$('#nf').onclick=newExt;
+  $('#eini').onclick=()=>editText(join(S.path,'ext.ini'),true);
+  $('#upf').onchange=e=>doUpload([...e.target.files]);
+  el.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>act(b.dataset.a,b.dataset.n,b.dataset.d==='1'));
+  el.ondragover=e=>{e.preventDefault();el.classList.add('drop')};el.ondragleave=()=>el.classList.remove('drop');
+  el.ondrop=e=>{e.preventDefault();el.classList.remove('drop');doUpload([...e.dataTransfer.files])}}
+const acts=(n,d)=>{const b=(a,t)=>`<button data-a="${a}" data-n="${esc(n)}" data-d="${d}" title="${t}">${{open:'▶',edit:'✎',ren:'Aa',cp:'⧉',mv:'➜',dl:'⬇',del:'🗑'}[a]}</button> `;
+  return (d?'':(isAudio(n)?b('open','נגן'):'')+(isText(n)?b('edit','ערוך'):'')+b('dl','הורד'))+b('ren','שנה שם')+b('cp','העתק')+b('mv','העבר')+b('del','מחק')};
+async function doUpload(fs){if(!fs.length)return;
+  await run(async()=>{for(const f of fs){await upload(S.path,f,(a,b)=>$('#prog').textContent=`מעלה ${f.name}: ${Math.round(a/b*100)}%`)}
+    toast('הועלו '+fs.length+' קבצים');load(S.path)})}
+async function act(a,n,isDir){const full=join(S.path,n);
+  if(a==='open'){dlg(`<h3>${esc(n)}</h3><audio controls autoplay src="${fileUrl(full)}" style="width:100%"></audio><div class="row"><button onclick="closeDlg()">סגור</button></div>`);$('#dlg').onclose=()=>$('#dlgBody').innerHTML='';return}
+  if(a==='edit')return editText(full);
+  if(a==='dl'){const x=document.createElement('a');x.href=fileUrl(full);x.download=n;x.click();return}
+  if(a==='ren'){const v=prompt('שם חדש:',n);if(v&&v!==n)await run(async()=>{await fileAction('move',full,join(S.path,v));toast('השם שונה');load(S.path)});return}
+  if(a==='cp'||a==='mv'){const v=prompt((a==='cp'?'העתק':'העבר')+' אל (נתיב שלוחה/תיקייה, למשל 1/2):',S.path);if(v==null)return;
+    await run(async()=>{await fileAction(a==='cp'?'copy':'move',full,join(v,n));toast('בוצע');load(S.path)});return}
+  if(a==='del'){if(!confirm('למחוק את "'+n+'"? ניתן לבטל רק קבצי טקסט.'))return;
+    await run(async()=>{await fileAction('delete',full);toast('נמחק');load(S.path)})}}
+async function newExt(){const n=prompt('שם/מספר שלוחה חדשה:');if(!n)return;
+  await run(async()=>{await api('UpdateExtension',{path:ivr(join(S.path,n)),type:'menu'},{post:true});toast('נוצרה שלוחה');load(S.path)})}
+async function editText(path,isIni){
+  await run(async()=>{let txt='',ex=true;
+    try{const d=await api('GetTextFile',{what:ivr(path)});txt=d.contents||''}catch(e){if(/not exist|exist/i.test(e.message)){ex=false}else throw e}
+    dlg(`<h3 class="ltr">${esc(path)}</h3>${ex?'':'<p class="mut">הקובץ אינו קיים; השמירה תיצור אותו.</p>'}<textarea id="txt">${esc(txt)}</textarea>
+    <div id="warn" class="mut"></div><div class="row"><button class="p" id="sv">שמור</button><button onclick="closeDlg()">סגור</button></div>`);
+    const lint=()=>{if(!isIni&&!/ext\.ini$/.test(path))return;const l=$('#txt').value.split('\n'),w=[];
+      if(!/^\s*type\s*=/.test((l.find(x=>x.trim())||'')))w.push('השורה הראשונה צריכה להיות type=');
+      const seen={};l.forEach(x=>{const k=x.split('=')[0].trim();if(x.includes('=')){if(seen[k])w.push('מפתח כפול: '+k);seen[k]=1;
+        if(/_folder\s*=/.test(x)&&!/=\s*\//.test(x))w.push('נתיב '+k+' צריך להתחיל ב-/')}});
+      $('#warn').textContent=w.length?'⚠ '+w.join(' · '):''};
+    $('#txt').oninput=lint;lint();
+    $('#sv').onclick=()=>run(async()=>{await api('UploadTextFile',{what:ivr(path),contents:$('#txt').value},{post:true});
+      const c=await api('GetTextFile',{what:ivr(path)}).catch(()=>null);
+      if(!c)throw new Error('הכתיבה לא נשמרה — ייתכן ששלוחת האב אינה קיימת');toast('נשמר');closeDlg();load(S.path)})})}
+
+/* ---------- SMS ---------- */
+function renderSms(){$('#t-sms').innerHTML=`<div class="card"><h3 style="margin-top:0">שליחת SMS</h3>
+ <label>מספרי טלפון (מופרדים בפסיק)</label><input id="sp" class="ltr" placeholder="0501234567,0527654321">
+ <label>הודעה</label><textarea id="sm" style="min-height:90px;direction:rtl;text-align:right;font-family:inherit"></textarea>
+ <label>זיהוי מתקשר (אופציונלי)</label><input id="sc" class="ltr">
+ <div class="row"><button class="p" id="ssend">שלח</button></div></div>`;
+  $('#ssend').onclick=()=>{const ph=$('#sp').value.replace(/\s/g,''),m=$('#sm').value;if(!ph||!m)return toast('חסר מספר או הודעה',1);
+    if(!confirm('לשלוח ל-'+ph.split(',').length+' מספרים? (יורדות יחידות)'))return;
+    run(async()=>{await api('SendSms',{phones:ph,message:m,callerId:$('#sc').value.trim()||null},{post:true});toast('ההודעה נשלחה')})}}
+
+/* ---------- live calls ---------- */
+async function renderCalls(){const el=$('#t-calls');el.innerHTML='<div class="card">טוען…</div>';
+  await run(async()=>{const d=await api('GetIncomingCalls');const L=d.calls||d.incomingCalls||[];
+    el.innerHTML=`<div class="card"><div class="row"><h3 style="margin:0">שיחות פעילות (${L.length})</h3><button id="rc">⟳ רענן</button></div>
+    ${L.length?`<table><tr><th>מאזין</th><th>שלוחה</th><th>משך</th><th></th></tr>${L.map(c=>`<tr><td class="ltr">${esc(c.phone||c.callerId||'')}</td><td class="ltr">${esc(c.path||c.extension||'')}</td><td>${esc(c.duration||'')}</td><td><button class="d" data-h="${esc(c.callId||c.id)}">נתק</button></td></tr>`).join('')}</table>`:'<p class="mut">אין שיחות פעילות</p>'}</div>`;
+    $('#rc').onclick=renderCalls;
+    el.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>confirm('לנתק את השיחה?')&&run(async()=>{await api('CallAction',{action:'hangup',callId:b.dataset.h},{post:true});toast('נותק');renderCalls()}))})}
+</script>
+
+<script>
+/* ===== יומן וביטול ===== */
+const _api=api,H=JSON.parse(localStorage.getItem('ymH')||'[]');
+const hsave=()=>{try{localStorage.setItem('ymH',JSON.stringify(H.slice(-100)))}catch{H.splice(0,30)}};
+const hpush=(label,undo)=>{H.push({t:Date.now(),label,undo,done:false});if(H.length>100)H.shift();hsave()};
+async function snap(path){try{const d=await _api('GetTextFile',{what:ivr(path)});return{old:d.contents||'',ex:true}}catch{return{old:'',ex:false}}}
+api=async function(cmd,p={},o){
+  if(cmd==='UploadTextFile'){const path=p.what.replace(/^ivr2:/,''),sn=await snap(path),r=await _api(cmd,p,o);hpush('כתיבה: '+path,{k:'text',path,...sn});return r}
+  if(cmd==='UpdateExtension'){const path=p.path.replace(/^ivr2:/,'')+'/ext.ini',sn=await snap(path),r=await _api(cmd,p,o);hpush('הגדרות שלוחה: '+path,{k:'text',path,...sn});return r}
+  return _api(cmd,p,o)};
+const _fa=fileAction;
+fileAction=async(a,w,t)=>{const ws=[].concat(w),sn=[];
+  if(a==='delete')for(const x of ws)if(isText(x.split('/').pop())){const r=await snap(x);if(r.ex)sn.push({path:x,old:r.old})}
+  const r=await _fa(a,w,t);
+  if(a==='move'&&ws.length===1)hpush('העברה/שם: '+ws[0]+' ← '+t,{k:'move',from:ws[0],to:t});
+  else if(a==='copy'&&ws.length===1)hpush('העתקה אל '+t,{k:'del',path:t});
+  else if(a==='delete')hpush('מחיקה: '+ws.join(', '),{k:'restore',snaps:sn,total:ws.length});
+  return r};
+async function undo(i){const e=H[i];if(!e||e.done)return;const u=e.undo;
+  await run(async()=>{
+    if(u.k==='text'){u.ex?await _api('UploadTextFile',{what:ivr(u.path),contents:u.old},{post:true}):await _fa('delete',u.path)}
+    else if(u.k==='move')await _fa('move',u.to,u.from);
+    else if(u.k==='del')await _fa('delete',u.path);
+    else if(u.k==='restore'){if(!u.snaps.length)throw new Error('אי אפשר לשחזר — נשמרים רק קבצי טקסט');
+      for(const x of u.snaps)await _api('UploadTextFile',{what:ivr(x.path),contents:x.old},{post:true});
+      if(u.snaps.length<u.total)toast('שוחזרו רק קבצי הטקסט')}
+    e.done=true;hsave();toast('בוטל');if(!$('#t-files').classList.contains('hide'))load(S.path)})}
+function showHist(){dlg(`<h3>יומן פעולות</h3>${H.length?`<table>${H.map((e,i)=>[e,i]).reverse().map(([e,i])=>`<tr><td class="mut">${new Date(e.t).toLocaleString('he-IL')}</td><td class="ltr">${esc(e.label)}</td><td>${e.done?'<span class="mut">בוטל</span>':`<button data-u="${i}">בטל</button>`}</td></tr>`).join('')}</table>`:'<p class="mut">אין פעולות</p>'}
+  <div class="row"><button onclick="closeDlg()">סגור</button></div><p class="mut">נשמרים הגיבויים של קבצי טקסט והגדרות. העלאות ומחיקת קבצי שמע/תיקיות אינן ניתנות לשחזור.</p>`);
+  document.querySelectorAll('[data-u]').forEach(b=>b.onclick=async()=>{await undo(+b.dataset.u);showHist()})}
+$('#hbtn').onclick=showHist;
+document.addEventListener('keydown',e=>{if(e.ctrlKey&&!e.shiftKey&&e.key==='z'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)&&!$('#appView').classList.contains('hide')){
+  const i=H.map(x=>x.done).lastIndexOf(false);if(i>=0){e.preventDefault();undo(i)}}});
+
+/* ===== אינדקס הקו וכלים ===== */
+const IDX={items:[],at:0};
+async function crawl(){const items=[],q=[''];let busy=0;
+  const w=async()=>{while(q.length||busy){if(!q.length){await new Promise(r=>setTimeout(r,60));continue}
+    const p=q.shift();busy++;
+    try{const r=await _api('GetIVR2Dir',{path:dirp(p)});
+      items.push({path:p,ini:r.extIni||{},files:(r.files||[]).map(f=>f.name),inis:(r.ini||[]).map(f=>f.name)});
+      (r.dirs||[]).forEach(d=>{if(items.length+q.length<4000)q.push(join(p,d.name))})}
+    catch(e){items.push({path:p,ini:{},files:[],inis:[]})}
+    busy--;const el=$('#sp2');if(el)el.textContent='נסרקו '+items.length+'…'}};
+  await Promise.all([w(),w(),w(),w()]);IDX.items=items;IDX.at=Date.now()}
+const needIdx=()=>IDX.at||(toast('קודם לחץ "סרוק" בלשונית כלים',1),false);
+const openPath=p=>{S.path=p;show('files')};
+function renderTools(){$('#t-tools').innerHTML=`<div class="card"><h3 style="margin-top:0">סריקת הקו</h3><p class="mut">בונה אינדקס של כל השלוחות וההגדרות (קריאות רבות ל-API). נדרש לכלים שלהלן ולהקשר של ה-AI.</p>
+ <div class="row"><button class="p" id="scan">סרוק</button><span id="sp2" class="mut">${IDX.at?'נסרקו '+IDX.items.length+' שלוחות':''}</span></div></div>
+ <div class="card"><h3 style="margin-top:0">חיפוש בכל הקו</h3><div class="row"><input id="q" placeholder="שם, כותרת, סוג או ערך הגדרה"><button id="qb">חפש</button></div><div id="qr"></div></div>
+ <div class="card"><h3 style="margin-top:0">חיפוש והחלפה בהגדרות (ext.ini)</h3><div class="row"><input id="fa" class="ltr" placeholder="חפש"><input id="fb" class="ltr" placeholder="החלף ב-"><button id="fp">תצוגה מקדימה</button></div><div id="fr"></div></div>
+ <div class="card"><h3 style="margin-top:0">בדיקות ודוחות</h3><div class="row"><button id="hs">🩹 סריקת תקינות</button><button id="ex">📄 ייצוא מפת המערכת</button></div><div id="hr"></div></div>`;
+  $('#scan').onclick=()=>run(async()=>{$('#scan').disabled=true;await crawl();toast('הסריקה הסתיימה');renderTools()});
+  const list=(arr,sub)=>arr.length?`<table>${arr.slice(0,200).map(i=>`<tr class="it"><td><a style="cursor:pointer;color:var(--ac)" data-op="${esc(i.path)}" class="ltr">/${esc(i.path)}</a></td><td>${esc(sub?sub(i):(i.ini.title||''))}</td></tr>`).join('')}</table>`:'<p class="mut">לא נמצא</p>';
+  const bind=el=>el.querySelectorAll('[data-op]').forEach(a=>a.onclick=()=>openPath(a.dataset.op));
+  $('#qb').onclick=()=>{if(!needIdx())return;const q=$('#q').value.trim().toLowerCase();if(!q)return;
+    const r=IDX.items.filter(i=>('/'+i.path+' '+JSON.stringify(i.ini)+' '+i.files.join(' ')).toLowerCase().includes(q));
+    $('#qr').innerHTML='<p class="mut">'+r.length+' תוצאות</p>'+list(r,i=>i.ini.type||'');bind($('#qr'))};
+  let hits=[];
+  $('#fp').onclick=()=>{if(!needIdx())return;const a=$('#fa').value;if(!a)return;
+    hits=IDX.items.filter(i=>Object.values(i.ini).some(v=>typeof v==='string'&&v.includes(a)));
+    $('#fr').innerHTML=`<p>${hits.length} שלוחות מכילות את הערך.</p>${list(hits,i=>Object.entries(i.ini).filter(([k,v])=>typeof v==='string'&&v.includes(a)).map(([k,v])=>k+'='+v).join(' · '))}${hits.length?'<div class="row"><button class="p" id="fgo">החל (ניתן לבטל ביומן)</button></div>':''}`;bind($('#fr'));
+    const g=$('#fgo');if(g)g.onclick=()=>confirm('להחליף ב-'+hits.length+' שלוחות?')&&run(async()=>{let n=0;
+      for(const i of hits){const f=join(i.path,'ext.ini'),d=await _api('GetTextFile',{what:ivr(f)}),t=d.contents||'';
+        if(t.includes(a)){await api('UploadTextFile',{what:ivr(f),contents:t.split(a).join($('#fb').value)},{post:true});n++}}
+      toast('עודכנו '+n+' קבצים');await crawl();renderTools()})};
+  $('#hs').onclick=()=>{if(!needIdx())return;const paths=new Set(IDX.items.map(i=>i.path)),out=[];
+    IDX.items.forEach(i=>{if(i.path&&!i.ini.type&&(i.inis.includes('ext.ini')||Object.keys(i.ini).length))out.push([i,'שלוחה בלי type=']);
+      Object.entries(i.ini).forEach(([k,v])=>{if(typeof v==='string'&&/^\/[^\s.]+$/.test(v)&&!/folder|path|dir/i.test(k)&&!paths.has(norm(v)))out.push([i,k+' מצביע על '+v+' שאינה קיימת'])})});
+    $('#hr').innerHTML=out.length?`<table>${out.slice(0,200).map(([i,m])=>`<tr class="it"><td><a style="cursor:pointer;color:var(--ac)" data-op="${esc(i.path)}" class="ltr">/${esc(i.path)}</a></td><td>${esc(m)}</td></tr>`).join('')}</table><p class="mut">הבדיקה היוריסטית — ייתכנו תוצאות שגויות.</p>`:'<p>✔ לא נמצאו בעיות</p>';bind($('#hr'))};
+  $('#ex').onclick=()=>{if(!needIdx())return;
+    const md='# מפת המערכת\n\n'+IDX.items.map(i=>'  '.repeat(i.path?i.path.split('/').length:0)+'- **/'+i.path+'** '+(i.ini.type?'`'+i.ini.type+'`':'')+' '+(i.ini.title||'')+(i.files.length?' ('+i.files.length+' קבצים)':'')).join('\n');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown'}));a.download='system-map.md';a.click()}}
+
+/* ===== קמפיינים וצינתוקים ===== */
+const tbl=a=>{if(!a.length)return'<p class="mut">אין נתונים</p>';const ks=Object.keys(a[0]).filter(k=>typeof a[0][k]!=='object').slice(0,7);
+  return`<div style="overflow-x:auto"><table><tr>${ks.map(k=>`<th>${esc(k)}</th>`).join('')}</tr>${a.slice(0,100).map(r=>`<tr>${ks.map(k=>`<td class="ltr">${esc(r[k])}</td>`).join('')}</tr>`).join('')}</table></div>`};
+async function renderCamp(){const el=$('#t-camp');el.innerHTML='<div class="card">טוען…</div>';
+  await run(async()=>{const[t,a]=await Promise.all([api('GetTemplates'),api('GetActiveCampaigns').catch(()=>({}))]);
+    const T=t.templates||[],C=a.campaigns||[];
+    el.innerHTML=`<div class="card"><h3 style="margin-top:0">תבניות</h3><div class="row"><input id="tn" placeholder="שם תבנית חדשה"><button id="tc">צור</button></div>
+    ${T.length?`<table>${T.map(x=>`<tr class="it"><td class="ltr">${esc(x.templateId)}</td><td>${esc(x.description||'')}</td><td><button data-e="${esc(x.templateId)}">רשימה</button> <button class="p" data-r="${esc(x.templateId)}">הפעל</button> <button class="d" data-d="${esc(x.templateId)}">מחק</button></td></tr>`).join('')}</table>`:'<p class="mut">אין תבניות</p>'}</div>
+    <div class="card"><div class="row"><h3 style="margin:0">קמפיינים פעילים</h3><button id="cr">⟳</button></div>
+    ${C.length?`<table>${C.map(c=>`<tr class="it"><td class="ltr">${esc(c.campaignId)}</td><td>${esc(c.campaignStatus||'')}</td><td>${esc((c.doneEntries??'')+'/'+(c.totalEntries??''))}</td><td><button data-s="${esc(c.campaignId)}">סטטוס</button> <button data-p="${esc(c.campaignId)}" data-v="${c.paused?'resume':'pause'}">${c.paused?'המשך':'השהה'}</button></td></tr>`).join('')}</table>`:'<p class="mut">אין קמפיינים פעילים</p>'}</div>
+    <div class="card"><h3 style="margin-top:0">צינתוק</h3><div class="row"><input id="tz" class="ltr" placeholder="מספרים מופרדים בפסיק"><button id="tzb">שלח צינתוקים</button></div></div>`;
+    $('#cr').onclick=renderCamp;
+    $('#tc').onclick=()=>run(async()=>{if(!$('#tn').value)return;await api('CreateTemplate',{description:$('#tn').value},{post:true});renderCamp()});
+    el.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>run(async()=>{const d=await api('GetTemplateEntries',{templateId:b.dataset.e});
+      dlg(`<h3>רשימת תפוצה</h3>${tbl(d.entries||d.data||[])}<div class="row"><button onclick="closeDlg()">סגור</button></div>`)}));
+    el.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const cid=prompt('זיהוי מתקשר (ריק = ברירת מחדל):','');if(cid===null)return;
+      confirm('להפעיל קמפיין? ירדו יחידות.')&&run(async()=>{await api('RunCampaign',{templateId:b.dataset.r,callerId:cid||null},{post:true});toast('הקמפיין הופעל');renderCamp()})});
+    el.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>confirm('למחוק תבנית?')&&run(async()=>{await api('DeleteTemplate',{templateId:b.dataset.d},{post:true});renderCamp()}));
+    el.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>run(async()=>{const d=await api('GetCampaignStatus',{campaignId:b.dataset.s});dlg(`<h3>סטטוס</h3>${tbl([d.campaign||d])}<div class="row"><button onclick="closeDlg()">סגור</button></div>`)}));
+    el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>run(async()=>{await api('CampaignAction',{campaignId:b.dataset.p,action:b.dataset.v},{post:true});renderCamp()}));
+    $('#tzb').onclick=()=>{const ph=$('#tz').value.replace(/\s/g,'');ph&&confirm('לשלוח צינתוקים?')&&run(async()=>{await api('RunTzintuk',{phones:ph},{post:true});toast('נשלח')})}})}
+
+/* ===== עוזר AI ===== */
+const aiCfg=()=>({prov:'gemini',model:'gemini-2.5-flash',url:'https://api.openai.com/v1',key:'',...JSON.parse(localStorage.getItem('ymAI')||'{}')});
+async function aiAsk(msgs,sys){const c=aiCfg();if(!c.key)throw new Error('הגדר מפתח AI');
+  if(c.prov==='gemini'){const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${c.model}:generateContent?key=${encodeURIComponent(c.key)}`,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents:msgs.map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.text}]}))})});
+    const d=await r.json();if(d.error)throw new Error(d.error.message);return d.candidates?.[0]?.content?.parts?.map(p=>p.text).join('')||'(ללא תשובה)'}
+  const r=await fetch(c.url.replace(/\/$/,'')+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+c.key},
+    body:JSON.stringify({model:c.model,messages:[{role:'system',content:sys},...msgs.map(m=>({role:m.role,content:m.text}))]})});
+  const d=await r.json();if(d.error)throw new Error(d.error.message||JSON.stringify(d.error));return d.choices?.[0]?.message?.content||'(ללא תשובה)'}
+const chat=[];
+function renderAi(){const c=aiCfg();$('#t-ai').innerHTML=`<div class="card"><details ${c.key?'':'open'}><summary>הגדרות ספק</summary>
+ <div class="row"><select id="ap" style="width:auto"><option value="gemini">Gemini</option><option value="openai">תואם-OpenAI (OpenAI/OpenRouter/Ollama)</option></select><input id="am" class="ltr" placeholder="מודל" value="${esc(c.model)}"></div>
+ <div class="row"><input id="au" class="ltr" placeholder="כתובת בסיס (OpenAI בלבד)" value="${esc(c.url)}"><input id="ak" class="ltr" type="password" placeholder="מפתח API" value="${esc(c.key)}"><button id="as">שמור</button></div>
+ <p class="mut">המפתח נשמר בדפדפן ונשלח רק לספק. מפתח חינמי: aistudio.google.com/apikey</p></details></div>
+ <div class="card"><div id="cl" style="min-height:120px;max-height:50vh;overflow:auto">${chat.map(m=>`<p><b>${m.role==='user'?'אתה':'AI'}:</b> <span style="white-space:pre-wrap">${esc(m.text)}</span></p>`).join('')}</div>
+ <label><input type="checkbox" id="ac" style="width:auto" checked> כלול את מפת המערכת (אם נסרקה) והשלוחה הנוכחית — נשלח לספק ה-AI. הטוקן אינו נשלח.</label>
+ <div class="row"><input id="ai" placeholder="שאל על הקו שלך…"><button class="p" id="asd">שלח</button><button id="acl">נקה</button></div></div>`;
+  $('#ap').value=c.prov;
+  $('#as').onclick=()=>{localStorage.setItem('ymAI',JSON.stringify({...aiCfg(),prov:$('#ap').value,model:$('#am').value.trim(),url:$('#au').value.trim(),key:$('#ak').value.trim()}));toast('נשמר')};
+  $('#acl').onclick=()=>{chat.length=0;renderAi()};
+  const send=()=>{const q=$('#ai').value.trim();if(!q)return;chat.push({role:'user',text:q});renderAi();
+    let sys='אתה מומחה למערכות טלפוניה של ימות המשיח (IVR): שלוחות, ext.ini, מודולים, הודעות מערכת. ענה בעברית, תמציתי ומעשי.';
+    if($('#ac')?.checked!==false){sys+='\nהשלוחה הנוכחית: /'+S.path+'\nההגדרות שלה: '+JSON.stringify(S.data?.extIni||{});
+      if(IDX.at)sys+='\nמפת המערכת:\n'+IDX.items.map(i=>'/'+i.path+' ['+(i.ini.type||'')+'] '+(i.ini.title||'')).join('\n').slice(0,40000)}
+    run(async()=>{chat.push({role:'assistant',text:await aiAsk(chat,sys)});renderAi()})};
+  $('#asd').onclick=send;$('#ai').onkeydown=e=>e.key==='Enter'&&send()}
+
+/* ===== אולפן קול (Gemini TTS) ===== */
+const wav=(pcm,rate=24000)=>{const b=new ArrayBuffer(44+pcm.length),v=new DataView(b),w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');v.setUint32(4,36+pcm.length,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,pcm.length,true);new Uint8Array(b,44).set(pcm);return b};
+let ttsBlob=null;
+function renderTts(){const V=['Kore','Puck','Charon','Fenrir','Aoede','Zephyr','Leda','Orus','Callirrhoe','Enceladus'],
+  St={'':'ללא','קרא בקול מקצועי וחם, כמו פתיח של מרכזייה:':'פתיח מקצועי','קרא בדחיפות ובבהירות:':'הודעה דחופה','קרא לאט ובבהירות, כהקראת תפריט:':'הקראת תפריט'};
+  $('#t-tts').innerHTML=`<div class="card"><h3 style="margin-top:0">יצירת קובץ שמע מטקסט</h3>
+  <label>טקסט</label><textarea id="tt" style="min-height:110px;direction:rtl;text-align:right;font-family:inherit"></textarea>
+  <div class="row"><select id="tv" style="width:auto">${V.map(v=>`<option>${v}</option>`).join('')}</select><select id="ts" style="width:auto">${Object.entries(St).map(([k,v])=>`<option value="${esc(k)}">${v}</option>`).join('')}</select>
+  <input id="tm" class="ltr" value="gemini-2.5-flash-preview-tts" style="max-width:260px"></div>
+  <label>מפתח Gemini</label><input id="tk" class="ltr" type="password" value="${esc(aiCfg().prov==='gemini'?aiCfg().key:'')}">
+  <div class="row"><button class="p" id="tg">צור</button></div><div id="tp"></div></div>`;
+  $('#tg').onclick=()=>run(async()=>{const key=$('#tk').value.trim(),txt=($('#ts').value+' '+$('#tt').value).trim();if(!key||!$('#tt').value.trim())throw new Error('חסר מפתח או טקסט');
+    $('#tg').disabled=true;try{
+    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${$('#tm').value.trim()}:generateContent?key=${encodeURIComponent(key)}`,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({contents:[{parts:[{text:txt}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:$('#tv').value}}}}})});
+    const d=await r.json();if(d.error)throw new Error(d.error.message);
+    const b64=d.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;if(!b64)throw new Error('לא התקבל שמע');
+    const pcm=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));ttsBlob=new Blob([wav(pcm)],{type:'audio/wav'});
+    $('#tp').innerHTML=`<audio controls src="${URL.createObjectURL(ttsBlob)}" style="width:100%;margin-top:10px"></audio>
+     <div class="row"><input id="tn2" class="ltr" value="000.wav" style="max-width:140px"><input id="td" class="ltr" value="${esc(S.path)}" placeholder="שלוחת יעד"><button id="tu">העלה לשלוחה</button></div>`;
+    $('#tu').onclick=()=>run(async()=>{await upload($('#td').value,new File([ttsBlob],$('#tn2').value));toast('הועלה')})}finally{$('#tg').disabled=false}})}
+</script>
+
+<script>
+/* ===== הרחבות: כניסה, סדר, ייבוא/ייצוא, סטטיסטיקות, תוכניות AI, עורך שמע ===== */
+const B64=buf=>{let t='';const u=new Uint8Array(buf);for(let i=0;i<u.length;i+=32768)t+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(t)};
+const dl=(blob,name)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click()};
+const ON=v=>/^(yes|1|true|on)$/i.test(String(v||'').trim());
+const _draw=draw;
+draw=function(r){_draw(r);const row=document.querySelector('#t-files .card .row');
+  row.insertAdjacentHTML('beforeend',`<button id="bAcc">🔐 כניסה</button><button id="bOrd">🔢 סדר</button><button id="bSt">📊 סטטיסטיקות</button><button id="bEx">📦 ייצוא</button>
+   <label class="btn" style="margin:0">📥 ייבוא חבילה<input type="file" id="impf" accept=".yemotpkg,.json" hidden></label>
+   <label class="btn" style="margin:0">📂 ייבוא תיקייה<input type="file" id="impd" webkitdirectory hidden></label>`);
+  $('#bAcc').onclick=accDlg;$('#bOrd').onclick=ordDlg;$('#bSt').onclick=statsDlg;$('#bEx').onclick=exportDlg;
+  $('#impf').onchange=e=>e.target.files[0]&&importPkg(e.target.files[0]);$('#impd').onchange=e=>folderImport([...e.target.files]);
+  document.querySelectorAll('#t-files tr.it').forEach(tr=>{const o=tr.querySelector('[data-a=open]');if(o){o.insertAdjacentHTML('afterend',` <button data-ed="${o.dataset.n}" title="עורך שמע">✂</button>`);
+    tr.querySelector('[data-ed]').onclick=()=>audioEd(o.dataset.n)}})};
+
+/* --- כללי כניסה --- */
+function accDlg(){const ini=S.data?.extIni||{},
+  yn=[['white_list','רשימה לבנה — רק מי שברשימה ייכנס'],['black_list','רשימה שחורה — מי שברשימה ייחסם'],['black_no_phone','חסימת מספר חסוי'],['check_phone_number','רק מספרים ישראליים']],
+  tx=[['white_list_error_goto','יעד למי שנחסם בלבנה'],['black_list_error_goto','יעד למי שנחסם בשחורה'],['black_no_phone_goto','יעד למספר חסוי'],['enter_id','הזדהות (enter_id)']];
+  dlg(`<h3>כללי כניסה — /${esc(S.path)}</h3>${yn.map(([k,l])=>`<label>${l}</label><select data-k="${k}"><option value="no">כבוי</option><option value="yes" ${ON(ini[k])?'selected':''}>פעיל</option></select>`).join('')}
+   ${tx.map(([k,l])=>`<label>${l}</label><input data-k="${k}" class="ltr" value="${esc(ini[k]||'')}" placeholder="נתיב או hangup">`).join('')}
+   <div class="card" style="margin-top:12px;background:var(--hl)"><b>מה יקרה בפועל:</b><ul id="ex2" style="margin:6px 0 0"></ul></div>
+   <div class="row"><button class="p" id="accs">שמור (ממזג, לא דורס)</button><button onclick="closeDlg()">סגור</button></div>`);
+  const g=k=>document.querySelector(`#dlgBody [data-k=${k}]`).value,tg=v=>!v?'יושמע צליל שגיאה':v==='hangup'?'השיחה תנותק':'יועבר לשלוחה '+v;
+  const ex=()=>{const o=[];if(g('black_no_phone')==='yes')o.push('מספר חסוי ייחסם. '+tg(g('black_no_phone_goto')));if(g('check_phone_number')==='yes')o.push('רק מספרים ישראליים ייכנסו.');
+    if(g('black_list')==='yes')o.push('מי שב-BlackList.ini ייחסם. '+tg(g('black_list_error_goto')));
+    if(g('white_list')==='yes'){o.push('רק מי שב-WhiteList.ini ייכנס. '+tg(g('white_list_error_goto')));o.push('⚠ אם הרשימה הלבנה ריקה — כולם ייחסמו.')}
+    if(g('enter_id')&&g('white_list')!=='yes')o.push('המאזין יתבקש להזדהות לפי enter_id.');
+    $('#ex2').innerHTML=(o.length?o:['הכניסה פתוחה לכולם.']).map(x=>'<li>'+esc(x)+'</li>').join('')};
+  document.querySelectorAll('#dlgBody [data-k]').forEach(e=>e.oninput=ex);ex();
+  $('#accs').onclick=()=>run(async()=>{const f={};document.querySelectorAll('#dlgBody [data-k]').forEach(e=>{if((ini[e.dataset.k]||(e.tagName==='SELECT'?'no':''))!==e.value)f[e.dataset.k]=e.value});
+    if(!Object.keys(f).length)return toast('אין שינויים');
+    await api('UpdateExtension',{path:ivr(S.path),...f},{post:true});toast('נשמר (ניתן לבטל ביומן)');closeDlg();load(S.path)})}
+
+/* --- שינוי סדר השמעה (שני שלבים, בלי דריסה) --- */
+async function twoPhase(dir,pairs){const id=Math.random().toString(36).slice(2,7),ext=n=>(n.match(/\.[A-Za-z0-9]+$/)||[''])[0];
+  for(const[i,[a]]of pairs.entries())await _fa('move',join(dir,a),join(dir,`~ymreorder_${id}_${i}${ext(a)}`));
+  for(const[i,[a,b]]of pairs.entries())await _fa('move',join(dir,`~ymreorder_${id}_${i}${ext(a)}`),join(dir,b))}
+function ordDlg(){const D=S.data,all=[...(D.files||[]),...(D.messages||[]).filter(m=>m.exists!==false)].map(f=>f.name).filter(n=>/^\d+(\.[A-Za-z0-9]+)?$/.test(n));
+  const num=n=>parseInt(n),ext=n=>(n.match(/\.[A-Za-z0-9]+$/)||[''])[0],list=all.sort((a,b)=>num(a)-num(b)),orig=[...list],w=Math.max(...list.map(n=>n.replace(/\D.*/,'').length),1),st=list.length?num(list[0]):0;
+  if(list.length<2)return toast('צריך לפחות שני קבצים ממוספרים בשלוחה',1);
+  const draw2=()=>{dlg(`<h3>שינוי סדר השמעה</h3><p class="mut">הסדר נקבע לפי המספר בשם הקובץ. הזז ולחץ "החל".</p><table>${list.map((n,i)=>`<tr><td class="ltr">${esc(n)}</td><td class="mut ltr">→ ${String(st+i).padStart(w,'0')}${ext(n)}</td><td><button data-m="${i}" data-d="-1">↑</button><button data-m="${i}" data-d="1">↓</button></td></tr>`).join('')}</table>
+    <div class="row"><button class="p" id="oa">החל</button><button onclick="closeDlg()">סגור</button></div>`);
+    document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const i=+b.dataset.m,j=i+ +b.dataset.d;if(j<0||j>=list.length)return;[list[i],list[j]]=[list[j],list[i]];draw2()});
+    $('#oa').onclick=()=>run(async()=>{const pairs=list.map((n,i)=>[n,String(st+i).padStart(w,'0')+ext(n)]).filter(([a,b])=>a!==b);if(!pairs.length)return toast('אין שינוי');
+      await twoPhase(S.path,pairs);hpush('שינוי סדר ב-/'+S.path,{k:'multi',dir:S.path,pairs});toast('הסדר עודכן');closeDlg();load(S.path)})};draw2()}
+const _undo=undo;
+undo=async function(i){const e=H[i];if(!e||e.undo.k!=='multi')return _undo(i);
+  await run(async()=>{await twoPhase(e.undo.dir,e.undo.pairs.map(([a,b])=>[b,a]));e.done=true;hsave();toast('בוטל');load(S.path)})};
+
+/* --- ייבוא תיקייה מהמחשב --- */
+function folderImport(fs){const OK=/\.(wav|mp3|ogg|m4a|opus|wma|flac|ini|txt|tts|csv)$/i,JUNK=/^(thumbs\.db|\.ds_store|desktop\.ini|\.gitkeep)$/i;
+  fs=fs.filter(f=>OK.test(f.name)&&!JUNK.test(f.name));if(!fs.length)return toast('לא נמצאו קבצים מתאימים',1);
+  if(fs.length>500)return toast('מעל 500 קבצים — פצל את הייבוא',1);
+  const used=new Set((S.data.dirs||[]).map(d=>d.name)),cnt={'':0},exts=[],ups=[],map={'':S.path};
+  const nextFree=(parentKey,real)=>{let n=1;while(used.has(real+'/'+n)||(parentKey===''&&used.has(String(n)))||cnt[parentKey+'#'+n])n++;return n};
+  const ensure=src=>{if(src in map)return map[src];const par=src.includes('/')?src.slice(0,src.lastIndexOf('/')):'',pp=ensure(par),name=src.split('/').pop();
+    let n=1;while(cnt[par+'#'+n]||(par===''&&used.has(String(n))))n++;cnt[par+'#'+n]=1;map[src]=join(pp,String(n));exts.push({path:map[src],title:name.replace(/["'״׳(){}\[\]<>|*`~_=+#@^&]/g,' ').replace(/\s+/g,' ').trim().slice(0,80)});return map[src]};
+  fs.sort((a,b)=>a.webkitRelativePath.localeCompare(b.webkitRelativePath,'he',{numeric:true})).forEach(f=>{const parts=f.webkitRelativePath.split('/').slice(1,-1);if(parts.length>6)return;ups.push({dir:ensure(parts.join('/')),file:f})});
+  dlg(`<h3>תוכנית ייבוא תיקייה</h3><p>${exts.length} שלוחות חדשות · ${ups.length} קבצים → /${esc(S.path)}</p><div style="max-height:40vh;overflow:auto"><table>${exts.map(e=>`<tr><td class="ltr">/${esc(e.path)}</td><td>${esc(e.title)}</td></tr>`).join('')}</table></div>
+   <label>סוג השלוחות החדשות</label><input id="ityp" class="ltr" value="menu">
+   <div class="row"><button class="p" id="igo">בצע</button><button onclick="closeDlg()">ביטול</button></div><div id="ipg" class="mut"></div>`);
+  $('#igo').onclick=()=>run(async()=>{$('#igo').disabled=true;for(const e of exts){await api('UpdateExtension',{path:ivr(e.path),type:$('#ityp').value||'menu',title:e.title},{post:true})}
+    let n=0;for(const u of ups){await upload(u.dir,u.file);$('#ipg').textContent='הועלו '+(++n)+'/'+ups.length}toast('הייבוא הסתיים');closeDlg();load(S.path)})}
+
+/* --- חבילות (ייצוא/ייבוא) --- */
+function exportDlg(){dlg(`<h3>ייצוא /${esc(S.path)} לחבילה</h3><p class="mut">נכללים קבצי הגדרות, טקסט ושמע. כברירת מחדל לא נכללים מידע אישי: סל מיחזור, הקלטות, לוגים ורשימות מספרים.</p>
+  <label><input type="checkbox" id="xp" style="width:auto"> כלול גם מידע אישי</label><div class="row"><button class="p" id="xg">ייצא</button><button onclick="closeDlg()">סגור</button></div><div id="xs" class="mut"></div>`);
+  $('#xg').onclick=()=>run(async()=>{$('#xg').disabled=true;const priv=$('#xp').checked,PD=/^(trash|recycle|recordings?|rec|logs?)$/i,PF=/(^(white|black)list\.ini$|\.ymgr$|\.log$)/i,files=[],dirs=[],q=[S.path];let bytes=0;
+    while(q.length){const d=q.shift(),r=await _api('GetIVR2Dir',{path:dirp(d)});dirs.push(d);
+      (r.dirs||[]).forEach(x=>{if(priv||!PD.test(x.name))q.push(join(d,x.name))});
+      const names=new Set();for(const k of['files','ini','messages','html'])(r[k]||[]).forEach(f=>{if(f.exists!==false&&(priv||!PF.test(f.name)))names.add(f.name)});
+      for(const n of names){const full=join(d,n);$('#xs').textContent='קורא '+full;
+        if(isText(n)){const t=await _api('GetTextFile',{what:ivr(full)});files.push({p:full,t:'text',d:t.contents||''})}
+        else{const buf=await(await fetch(fileUrl(full))).arrayBuffer();bytes+=buf.byteLength;if(bytes>150<<20)throw new Error('החבילה גדולה מ-150MB — ייצא תת-שלוחה');files.push({p:full,t:'b64',d:B64(buf)})}}}
+    const base=S.path;dl(new Blob([JSON.stringify({format:'yemotpkg-web',v:1,root:base,dirs,files})],{type:'application/json'}),(base.replace(/\//g,'-')||'root')+'.yemotpkg');toast('יוצאו '+files.length+' קבצים');closeDlg()})}
+async function importPkg(f){await run(async()=>{const pk=JSON.parse(await f.text());if(pk.format!=='yemotpkg-web')throw new Error('קובץ חבילה לא מוכר (נתמכות חבילות שיוצאו מהדף הזה)');
+  const rel=p=>norm(p.slice(norm(pk.root).length)),bad=pk.files.find(x=>/\.\./.test(x.p));if(bad)throw new Error('נתיב לא חוקי בחבילה');
+  dlg(`<h3>ייבוא חבילה</h3><p>${pk.dirs.length} תיקיות · ${pk.files.length} קבצים → /${esc(S.path)}</p><label><input type="checkbox" id="ow" style="width:auto"> דרוס קבצים קיימים</label>
+   <div class="row"><button class="p" id="ig">ייבא</button><button onclick="closeDlg()">ביטול</button></div><div id="is" class="mut"></div>`);
+  $('#ig').onclick=()=>run(async()=>{$('#ig').disabled=true;let n=0,sk=0;const fs=[...pk.files].sort((a,b)=>(/ext\.ini$/.test(b.p)?1:0)-(/ext\.ini$/.test(a.p)?1:0)||a.p.split('/').length-b.p.split('/').length);
+    for(const x of fs){const dest=join(S.path,rel(x.p));
+      if(!$('#ow').checked){const e=await _api('CheckIfFileExists',{path:ivr(dest)}).catch(()=>({}));if(e.fileExists){sk++;continue}}
+      if(x.t==='text')await api('UploadTextFile',{what:ivr(dest),contents:x.d},{post:true});
+      else{const u=Uint8Array.from(atob(x.d),c=>c.charCodeAt(0));await upload(parent(dest),new File([u],dest.split('/').pop()))}
+      $('#is').textContent=`יובאו ${++n}/${fs.length}`}
+    toast(`יובאו ${n}, דולגו ${sk}`);closeDlg();load(S.path)})})}
+
+/* --- סטטיסטיקות האזנה --- */
+function parseLog(raw){return raw.split('\n').map(l=>{const o={};l.trim().split('%').forEach(f=>{const i=f.indexOf('#');if(i>0)o[f.slice(0,i).trim()]=f.slice(i+1).trim()});return o}).filter(o=>o.Folder)}
+function agg(rows,root){root=norm(root);const L=new Set(),day={},hr={},fo={};let n=0,sec=0;
+  rows.forEach(r=>{let f=norm(r.Folder);if(f==='main')f='';if(root&&!(f===root||f.startsWith(root+'/')))return;n++;const t=parseInt(r.TimeTotal)||0;sec+=t;if(r.Phone)L.add(r.Phone);
+    const m=(r.EnterDate||'').match(/^(\d\d)\/(\d\d)\/(\d{4})$/);if(m)day[m[1]]=(day[m[1]]||0)+1;const h=(r.EnterTime||'').slice(0,2);if(/^\d\d$/.test(h))hr[h]=(hr[h]||0)+1;
+    const x=fo[f]=fo[f]||{n:0,sec:0,L:new Set(),title:r.PathTitle||''};x.n++;x.sec+=t;if(r.Phone)x.L.add(r.Phone)});
+  return{n,sec,u:L.size,day,hr,fo}}
+async function statsDlg(){const now=new Date().toISOString().slice(0,7);
+  dlg(`<h3>סטטיסטיקות האזנה — /${esc(S.path)}</h3><div class="row"><input type="month" id="sm2" value="${now}" style="width:auto"><button id="sg">הצג</button></div><div id="so"></div><div class="row"><button onclick="closeDlg()">סגור</button></div>`);
+  const ld=async ym=>{try{return parseLog((await _api('GetTextFile',{what:ivr('Log/LogFolderEnterExit-'+ym+'.ymgr')})).contents||'')}catch{return null}};
+  const bar=(l,v,m)=>`<div class="row" style="margin:2px 0"><span style="width:70px" class="ltr">${esc(l)}</span><div style="background:var(--ac);height:10px;width:${Math.max(2,v/m*60)}%;border-radius:4px"></div><span class="mut">${v}</span></div>`;
+  $('#sg').onclick=()=>run(async()=>{const ym=$('#sm2').value,[y,m]=ym.split('-').map(Number),pd=new Date(y,m-2,1),pym=pd.getFullYear()+'-'+String(pd.getMonth()+1).padStart(2,'0');
+    const rows=await ld(ym);if(!rows)return $('#so').innerHTML='<p class="mut">אין קובץ לוג לחודש הזה</p>';
+    const a=agg(rows,S.path),pr=await ld(pym),b=pr?agg(pr,S.path):null,mx=o=>Math.max(1,...Object.values(o)),dv=(x,y)=>y?` <span class="mut">(${x>=y?'+':''}${Math.round((x-y)/y*100)}% מהחודש הקודם)</span>`:'';
+    $('#so').innerHTML=`<div class="kv" style="margin:10px 0"><b>כניסות</b><span>${a.n}${b?dv(a.n,b.n):''}</span><b>מאזינים שונים</b><span>${a.u}${b?dv(a.u,b.u):''}</span><b>זמן כולל</b><span>${Math.round(a.sec/60)} דקות</span><b>ממוצע לכניסה</b><span>${a.n?Math.round(a.sec/a.n):0} שניות</span></div>
+     <b>לפי יום</b>${Object.entries(a.day).sort().map(([k,v])=>bar(k,v,mx(a.day))).join('')}<b>לפי שעה</b>${Object.entries(a.hr).sort().map(([k,v])=>bar(k+':00',v,mx(a.hr))).join('')}
+     <b>תת-שלוחות מובילות</b><table>${Object.entries(a.fo).sort((x,y)=>y[1].n-x[1].n).slice(0,10).map(([k,v])=>`<tr><td class="ltr">/${esc(k)}</td><td>${esc(v.title)}</td><td>${v.n}</td><td>${v.L.size} מאזינים</td></tr>`).join('')}</table><p class="mut">מספרי הטלפון משמשים רק לספירה ואינם מוצגים.</p>`});$('#sg').click()}
+
+/* --- תוכניות AI (רשימה סגורה + אישור) --- */
+const _ra=renderAi;
+renderAi=function(){_ra();$('#t-ai').insertAdjacentHTML('beforeend',`<div class="card"><h3 style="margin-top:0">🏗 בנה / שנה מערכת בעזרת AI</h3><p class="mut">ה-AI מציע תוכנית מתוך רשימה סגורה (יצירת שלוחה, הגדרות, כתיבת טקסט, העתקה, העברה, מחיקה). אתה רואה ומאשר כל פעולה; מחיקה והעברה כבויות כברירת מחדל.</p>
+  <textarea id="pq" style="min-height:80px;direction:rtl;text-align:right;font-family:inherit" placeholder="תאר מה הקו צריך לעשות…"></textarea><div class="row"><button class="p" id="pb">הכן תוכנית</button></div><div id="pv"></div></div>`);
+  $('#pb').onclick=()=>run(async()=>{const q=$('#pq').value.trim();if(!q)return;$('#pb').disabled=true;
+    const sys='אתה מתכנן מערכות ימות המשיח. החזר JSON בלבד, בלי הסברים ובלי גדרות קוד: {"summary":"","actions":[{"action":"create_extension|set_extension|write_text|copy|move|delete","path":"1/2","type":"menu","title":"","settings":{"key":"value"},"content":"","target":"","explain":"הסבר קצר בעברית"}]}. נתיבים יחסיים בלי / בהתחלה ובלי ... שמות שלוחות מספריים.\nהשלוחה הנוכחית: /'+S.path+'\n'+(IDX.at?IDX.items.map(i=>'/'+i.path+' ['+(i.ini.type||'')+'] '+(i.ini.title||'')).join('\n').slice(0,30000):'');
+    let raw;try{raw=await aiAsk([{role:'user',text:q}],sys)}finally{$('#pb').disabled=false}
+    const plan=JSON.parse(raw.replace(/^[\s\S]*?(\{[\s\S]*\})[\s\S]*$/,'$1')),OK=['create_extension','set_extension','write_text','copy','move','delete'];
+    const acts=(plan.actions||[]).filter(a=>OK.includes(a.action)&&typeof a.path==='string'&&!/\.\./.test(a.path+(a.target||''))&&(a.action==='create_extension'||a.action==='set_extension'||a.action==='write_text'||norm(a.path)));
+    if(!acts.length)throw new Error('התוכנית ריקה או לא חוקית');
+    $('#pv').innerHTML=`<p>${esc(plan.summary||'')}</p><table>${acts.map((a,i)=>`<tr><td><input type="checkbox" data-i="${i}" style="width:auto" ${/delete|move/.test(a.action)?'':'checked'}></td><td><b>${esc(a.action)}</b> <span class="ltr">/${esc(norm(a.path))}${a.target?' → /'+esc(norm(a.target)):''}</span><br><span class="mut">${esc(a.explain||'')}</span>${a.content?`<pre class="ltr" style="margin:4px 0;white-space:pre-wrap">${esc(a.content.slice(0,400))}</pre>`:''}${a.settings?`<div class="ltr mut">${esc(JSON.stringify(a.settings))}</div>`:''}</td></tr>`).join('')}</table><div class="row"><button class="p" id="pa">בצע את המסומנות</button></div>`;
+    $('#pa').onclick=()=>run(async()=>{const sel=[...document.querySelectorAll('#pv [data-i]:checked')].map(c=>acts[+c.dataset.i]);let ok=0;const fail=[];
+      for(const a of sel){try{const pa=norm(a.path);
+        if(a.action==='create_extension'||a.action==='set_extension')await api('UpdateExtension',{path:ivr(pa),type:a.type||null,title:a.title||null,...(a.settings||{})},{post:true});
+        else if(a.action==='write_text'){if(/ext\.ini$/.test(pa)&&!/^\s*type\s*=/.test(a.content||''))throw new Error('ext.ini בלי type=');await api('UploadTextFile',{what:ivr(pa),contents:a.content||''},{post:true})}
+        else await fileAction(a.action,pa,a.target?norm(a.target):undefined);ok++}catch(e){fail.push(a.action+' /'+a.path+': '+e.message)}}
+      toast(`בוצעו ${ok}${fail.length?', נכשלו '+fail.length:''}`,fail.length);if(fail.length)$('#pv').insertAdjacentHTML('beforeend','<pre class="ltr" style="color:var(--err);white-space:pre-wrap">'+esc(fail.join('\n'))+'</pre>')})})};
+
+/* --- עורך שמע --- */
+async function audioEd(name){await run(async()=>{const full=join(S.path,name),ctx=new(window.AudioContext||window.webkitAudioContext)();
+  let buf=await ctx.decodeAudioData(await(await fetch(fileUrl(full))).arrayBuffer());const stack=[];let sel=null,src=null;
+  dlg(`<h3 class="ltr">✂ ${esc(name)}</h3><canvas id="cv" width="680" height="140" style="width:100%;border:1px solid var(--bd);border-radius:6px;cursor:crosshair"></canvas><div id="ei" class="mut"></div>
+   <div class="row"><button id="e1">▶ נגן</button><button id="e2">■</button><button id="eC">חתוך (השאר)</button><button id="eD">מחק</button><button id="eS">השתק</button><button id="eFi">דעיכה פנימה</button><button id="eFo">דעיכה החוצה</button><button id="eG">הגבר ×1.5</button><button id="eN">נרמל</button><button id="eU">↶ בטל</button></div>
+   <div class="row"><input id="en" class="ltr" value="${esc(name.replace(/\.[^.]+$/,'')+'.wav')}" style="max-width:200px"><button class="p" id="es">שמור לשלוחה</button><button onclick="closeDlg()">סגור</button></div><p class="mut">גרור על הגל כדי לסמן מקטע. שום דבר לא נשמר עד "שמור"; שם זהה = דריסה.</p>`);
+  const cv=$('#cv'),g=cv.getContext('2d'),R=buf=>buf.sampleRate;
+  const paint=()=>{g.clearRect(0,0,680,140);g.fillStyle=getComputedStyle(document.body).getPropertyValue('--hl');if(sel)g.fillRect(sel[0]*680,0,(sel[1]-sel[0])*680,140);
+    const d=buf.getChannelData(0),step=Math.ceil(d.length/680);g.strokeStyle=getComputedStyle(document.body).getPropertyValue('--ac');g.beginPath();
+    for(let x=0;x<680;x++){let mn=1,mx=-1;for(let i=0;i<step;i++){const v=d[x*step+i]||0;if(v<mn)mn=v;if(v>mx)mx=v}g.moveTo(x,70-mx*65);g.lineTo(x,70-mn*65)}g.stroke();
+    $('#ei').textContent=`${(buf.duration).toFixed(2)} שנ׳`+(sel?` · סימון ${(sel[0]*buf.duration).toFixed(2)}–${(sel[1]*buf.duration).toFixed(2)}`:'')};
+  const rng=()=>{const n=buf.length,a=sel?Math.floor(sel[0]*n):0,b=sel?Math.ceil(sel[1]*n):n;return[a,b]};
+  const mk=(chs)=>{const nb=ctx.createBuffer(chs.length,chs[0].length,R(buf));chs.forEach((c,i)=>nb.copyToChannel(c,i));return nb};
+  const edit=fn=>{stack.push(buf);const[a,b]=rng(),chs=[];for(let c=0;c<buf.numberOfChannels;c++)chs.push(fn(Float32Array.from(buf.getChannelData(c)),a,b));buf=mk(chs);sel=null;paint()};
+  let dr=null;const fx=e=>Math.min(1,Math.max(0,(e.clientX-cv.getBoundingClientRect().left)/cv.getBoundingClientRect().width));
+  cv.onmousedown=e=>{dr=fx(e);sel=null};cv.onmousemove=e=>{if(dr!=null){const x=fx(e);sel=[Math.min(dr,x),Math.max(dr,x)];paint()}};window.onmouseup=()=>{dr=null;if(sel&&sel[1]-sel[0]<.002)sel=null;paint()};
+  const stop=()=>{try{src&&src.stop()}catch{}};
+  $('#e1').onclick=()=>{stop();src=ctx.createBufferSource();src.buffer=buf;src.connect(ctx.destination);const[a,b]=rng();src.start(0,a/R(buf),(b-a)/R(buf))};$('#e2').onclick=stop;
+  $('#eC').onclick=()=>edit((d,a,b)=>d.slice(a,b));$('#eD').onclick=()=>edit((d,a,b)=>{const o=new Float32Array(d.length-(b-a));o.set(d.subarray(0,a));o.set(d.subarray(b),a);return o});
+  $('#eS').onclick=()=>edit((d,a,b)=>{d.fill(0,a,b);return d});
+  $('#eFi').onclick=()=>edit((d,a,b)=>{for(let i=a;i<b;i++)d[i]*=(i-a)/(b-a);return d});$('#eFo').onclick=()=>edit((d,a,b)=>{for(let i=a;i<b;i++)d[i]*=1-(i-a)/(b-a);return d});
+  $('#eG').onclick=()=>edit((d,a,b)=>{for(let i=a;i<b;i++)d[i]=Math.max(-1,Math.min(1,d[i]*1.5));return d});
+  $('#eN').onclick=()=>edit((d,a,b)=>{let m=0;for(let i=a;i<b;i++)m=Math.max(m,Math.abs(d[i]));if(m>0)for(let i=a;i<b;i++)d[i]*=.97/m;return d});
+  $('#eU').onclick=()=>{if(stack.length){buf=stack.pop();sel=null;paint()}};
+  $('#es').onclick=()=>run(async()=>{const ch=buf.numberOfChannels,n=buf.length,ab=new ArrayBuffer(44+n*ch*2),v=new DataView(ab),w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+    w(0,'RIFF');v.setUint32(4,36+n*ch*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,ch,true);v.setUint32(24,R(buf),true);v.setUint32(28,R(buf)*ch*2,true);v.setUint16(32,ch*2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*ch*2,true);
+    const cs=[...Array(ch).keys()].map(c=>buf.getChannelData(c));let o=44;for(let i=0;i<n;i++)for(let c=0;c<ch;c++){v.setInt16(o,Math.max(-1,Math.min(1,cs[c][i]))*32767,true);o+=2}
+    const fn=$('#en').value.trim();if(!fn)return;await upload(S.path,new File([ab],fn));toast('נשמר');closeDlg();load(S.path)});
+  paint()})}
+</script>
+</body>
+</html>
